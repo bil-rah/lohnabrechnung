@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Lohnabrechnung Pro</title>
+
+<style>
+body{font-family:Arial;background:#f4f6f8;padding:20px}
+h2{margin-bottom:6px}
+input,select{width:100%;border:none;padding:5px;text-align:center}
+table{border-collapse:collapse;width:100%;background:white;margin-top:10px}
+th,td{border:1px solid #ddd;padding:6px;text-align:center}
+th{background:#2d6cdf;color:white}
+button{margin:6px 6px 6px 0;padding:8px 14px;background:#2d6cdf;color:white;border:none;cursor:pointer}
+tfoot td{font-weight:bold;background:#eee}
+@media print{button{display:none}}
+</style>
+</head>
+
+<body>
+
+<h2>Lohnabrechnung Pro</h2>
+
+Zeitraum von: <input type="date" id="von"> bis: <input type="date" id="bis">
+<br><br>
+
+<button onclick="addRow()">+ Fahrer hinzufügen</button>
+<button onclick="window.print()">📄 PDF</button>
+<button onclick="exportCSV()">📊 Excel</button>
+<button onclick="clearData()">🗑️ Reset</button>
+
+<table id="tbl">
+<thead>
+<tr>
+<th>Auszahlungsdatum</th>
+<th>Name</th>
+<th>Netto</th>
+<th>Anteil %</th>
+<th>Anteil €</th>
+<th>Trinkgeld</th>
+<th>Tip %</th>
+<th>AOK €</th>
+<th>Ich schulde Fahrer €</th>
+<th>Fahrer schuldet mir €</th>
+<th>Auszahlung €</th>
+</tr>
+</thead>
+<tbody></tbody>
+<tfoot>
+<tr>
+<td colspan="10">Gesamt ausgezahlt</td>
+<td id="sum">0.00</td>
+</tr>
+</tfoot>
+</table>
+
+<script>
+
+const KEY="lohnabrechnung_data_v1";
+
+function addRow(data={} ){
+let tb=document.querySelector("#tbl tbody");
+let r=document.createElement("tr");
+
+r.innerHTML=`
+<td><input type="date" value="${data.d||""}" onchange="calc(this)"></td>
+<td><input value="${data.n||""}" oninput="save()"></td>
+<td><input type="number" step="0.01" value="${data.net||""}" oninput="calc(this)"></td>
+
+<td>
+<select onchange="calc(this)">
+<option value="1">100%</option>
+<option value="0.42">42%</option>
+<option value="0.40">40%</option>
+</select>
+</td>
+
+<td class="share">0</td>
+
+<td><input type="number" step="0.01" value="${data.tip||""}" oninput="calc(this)"></td>
+
+<td>
+<select onchange="calc(this)">
+<option value="1">100%</option>
+<option value="0.81">81%</option>
+</select>
+</td>
+
+<td><input type="number" step="0.01" value="${data.aok||0}" oninput="calc(this)"></td>
+<td><input type="number" step="0.01" value="${data.plus||0}" oninput="calc(this)"></td>
+<td><input type="number" step="0.01" value="${data.minus||0}" oninput="calc(this)"></td>
+
+<td class="final">0</td>
+`;
+
+tb.appendChild(r);
+
+calc(r.cells[2]);
+}
+
+function calc(el){
+
+let r=el.closest("tr");
+
+let netto=parseFloat(r.cells[2].querySelector("input").value)||0;
+let p=parseFloat(r.cells[3].querySelector("select").value)||0;
+let tip=parseFloat(r.cells[5].querySelector("input").value)||0;
+let tipP=parseFloat(r.cells[6].querySelector("select").value)||0;
+let aok=parseFloat(r.cells[7].querySelector("input").value)||0;
+let plus=parseFloat(r.cells[8].querySelector("input").value)||0;
+let minus=parseFloat(r.cells[9].querySelector("input").value)||0;
+
+let share=netto*p;
+let final=share+(tip*tipP)-aok+plus-minus;
+
+r.querySelector(".share").innerText=share.toFixed(2);
+r.querySelector(".final").innerText=final.toFixed(2);
+
+sumAll();
+save();
+}
+
+function sumAll(){
+let total=0;
+document.querySelectorAll(".final").forEach(c=>{
+total+=parseFloat(c.innerText)||0;
+});
+document.getElementById("sum").innerText=total.toFixed(2);
+}
+
+function exportCSV(){
+let rows=[...document.querySelectorAll("#tbl tr")].map(r=>
+[...r.children].map(c=>c.innerText||c.querySelector("input,select")?.value||"").join(";")
+);
+let csv=rows.join("\n");
+
+let blob=new Blob([csv],{type:"text/csv"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="Lohnabrechnung.csv";
+a.click();
+}
+
+function save(){
+let data=[];
+document.querySelectorAll("#tbl tbody tr").forEach(r=>{
+data.push({
+d:r.cells[0].querySelector("input").value,
+n:r.cells[1].querySelector("input").value,
+net:r.cells[2].querySelector("input").value,
+tip:r.cells[5].querySelector("input").value,
+aok:r.cells[7].querySelector("input").value,
+plus:r.cells[8].querySelector("input").value,
+minus:r.cells[9].querySelector("input").value
+});
+});
+localStorage.setItem(KEY,JSON.stringify(data));
+}
+
+function load(){
+let d=JSON.parse(localStorage.getItem(KEY)||"[]");
+if(d.length===0) addRow();
+else d.forEach(x=>addRow(x));
+}
+
+function clearData(){
+localStorage.removeItem(KEY);
+location.reload();
+}
+
+load();
+
+</script>
+
+</body>
+</html>
